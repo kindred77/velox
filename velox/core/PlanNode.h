@@ -3443,7 +3443,8 @@ class HashJoinNode : public AbstractJoinNode {
       std::optional<std::string> cacheKey = std::nullopt,
       TypedExprPtr postJoinFilter = nullptr,
       bool probeFirst = false,
-      uint64_t probeFirstMaxBytes = 0)
+      uint64_t probeFirstMaxBytes = 0,
+      bool dynamicFilterEnabled = true)
       : AbstractJoinNode(
             id,
             joinType,
@@ -3459,7 +3460,8 @@ class HashJoinNode : public AbstractJoinNode {
         cacheKey_{std::move(cacheKey)},
         postJoinFilter_{std::move(postJoinFilter)},
         probeFirst_{probeFirst},
-        probeFirstMaxBytes_{probeFirstMaxBytes} {
+        probeFirstMaxBytes_{probeFirstMaxBytes},
+        dynamicFilterEnabled_{dynamicFilterEnabled} {
     validate();
     VELOX_USER_CHECK(
         !probeFirst_ ||
@@ -3516,6 +3518,7 @@ class HashJoinNode : public AbstractJoinNode {
       postJoinFilter_ = other.postJoinFilter();
       probeFirst_ = other.probeFirst();
       probeFirstMaxBytes_ = other.probeFirstMaxBytes();
+      dynamicFilterEnabled_ = other.dynamicFilterEnabled();
     }
 
     Builder& nullAware(bool value) {
@@ -3551,6 +3554,11 @@ class HashJoinNode : public AbstractJoinNode {
       return *this;
     }
 
+    Builder& dynamicFilterEnabled(bool value) {
+      dynamicFilterEnabled_ = value;
+      return *this;
+    }
+
     std::shared_ptr<HashJoinNode> build() const {
       VELOX_USER_CHECK(id_.has_value(), "HashJoinNode id is not set");
       VELOX_USER_CHECK(
@@ -3583,7 +3591,8 @@ class HashJoinNode : public AbstractJoinNode {
           cacheKey_,
           postJoinFilter_.value_or(nullptr),
           probeFirst_.value_or(false),
-          probeFirstMaxBytes_.value_or(0));
+          probeFirstMaxBytes_.value_or(0),
+          dynamicFilterEnabled_.value_or(true));
     }
 
    private:
@@ -3594,6 +3603,7 @@ class HashJoinNode : public AbstractJoinNode {
     std::optional<TypedExprPtr> postJoinFilter_;
     std::optional<bool> probeFirst_;
     std::optional<uint64_t> probeFirstMaxBytes_;
+    std::optional<bool> dynamicFilterEnabled_;
   };
 
   std::string_view name() const override {
@@ -3651,6 +3661,10 @@ class HashJoinNode : public AbstractJoinNode {
   bool probeFirst() const { return probeFirst_; }
   uint64_t probeFirstMaxBytes() const { return probeFirstMaxBytes_; }
 
+  // Planner-owned per-join authorization. The existing runtime eligibility
+  // checks still decide whether an authorized filter can be produced safely.
+  bool dynamicFilterEnabled() const { return dynamicFilterEnabled_; }
+
   folly::dynamic serialize() const override;
 
   static PlanNodePtr create(const folly::dynamic& obj, void* context);
@@ -3665,6 +3679,7 @@ class HashJoinNode : public AbstractJoinNode {
   const TypedExprPtr postJoinFilter_;
   const bool probeFirst_;
   const uint64_t probeFirstMaxBytes_;
+  const bool dynamicFilterEnabled_;
 };
 
 using HashJoinNodePtr = std::shared_ptr<const HashJoinNode>;

@@ -1794,6 +1794,7 @@ folly::dynamic HashJoinNode::serialize() const {
   obj["nullAware"] = nullAware_;
   obj["probeFirst"] = probeFirst_;
   obj["probeFirstMaxBytes"] = probeFirstMaxBytes_;
+  obj["dynamicFilterEnabled"] = dynamicFilterEnabled_;
   obj["nullAsValue"] = nullAsValue_;
   obj["useHashTableCache"] = useHashTableCache_;
   if (cacheKey_.has_value()) {
@@ -1819,6 +1820,7 @@ PlanNodePtr HashJoinNode::create(const folly::dynamic& obj, void* context) {
   auto nullAware = obj["nullAware"].asBool();
   const auto probeFirst = obj.getDefault("probeFirst", false).asBool();
   const auto probeFirstMaxBytes = obj.getDefault("probeFirstMaxBytes", 0).asInt();
+  const auto dynamicFilterEnabled = obj["dynamicFilterEnabled"].asBool();
   VELOX_USER_CHECK_GE(probeFirstMaxBytes, 0);
   auto nullAsValue = obj.getDefault("nullAsValue", false).asBool();
   auto useHashTableCache = obj.getDefault("useHashTableCache", false).asBool();
@@ -1857,7 +1859,8 @@ PlanNodePtr HashJoinNode::create(const folly::dynamic& obj, void* context) {
       std::move(cacheKey),
       std::move(postJoinFilter),
       probeFirst,
-      static_cast<uint64_t>(probeFirstMaxBytes));
+      static_cast<uint64_t>(probeFirstMaxBytes),
+      dynamicFilterEnabled);
 }
 
 MergeJoinNode::MergeJoinNode(
