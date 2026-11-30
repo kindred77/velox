@@ -1029,11 +1029,10 @@ void RowContainer::hashTyped(
       } else if constexpr (std::is_floating_point_v<T>) {
         hash = util::floating_point::NaNAwareHash<T>()(valueAt<T>(row, offset));
       } else if constexpr (std::is_same_v<T, int128_t>) {
-        // folly::hasher doesn't support __int128, use hash_combine
-        auto value = valueAt<T>(row, offset);
-        hash = folly::hash::hash_combine(
-            folly::hasher<uint64_t>()(static_cast<uint64_t>(value >> 64)),
-            folly::hasher<uint64_t>()(static_cast<uint64_t>(value)));
+        // Match VectorHasher's scalar hash exactly. The former hand-combined
+        // halves disagree with folly's native __int128 hasher on Linux and
+        // make equal DECIMAL/HUGEINT build and probe keys miss each other.
+        hash = folly::hasher<T>()(valueAt<T>(row, offset));
       } else {
         hash = folly::hasher<T>()(valueAt<T>(row, offset));
       }
